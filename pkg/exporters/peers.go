@@ -172,6 +172,7 @@ func (e *PeersExporter) Collect(ch chan<- prometheus.Metric) {
 	peers, err := e.client.Peers.List(ctx)
 	if err != nil {
 		logrus.WithError(err).Error("Failed to fetch peers")
+		ch <- prometheus.NewInvalidMetric(collectionFailure, err)
 		return
 	}
 

@@ -127,6 +127,7 @@ func (e *NetworksExporter) Collect(ch chan<- prometheus.Metric) {
 	networks, err := e.client.Networks.List(ctx)
 	if err != nil {
 		logrus.WithError(err).Error("Failed to fetch networks")
+		ch <- prometheus.NewInvalidMetric(collectionFailure, err)
 		e.scrapeErrorsTotal.WithLabelValues("fetch_networks").Inc()
 		return
 	}

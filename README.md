@@ -637,3 +637,22 @@ go test ./...
 ## Stargazers over time
 
 [![Stargazers over time](https://starchart.cc/matanbaruch/netbird-api-exporter.svg?variant=adaptive)](https://starchart.cc/matanbaruch/netbird-api-exporter)
+
+## Cached API collection
+
+`/metrics` serves the last complete API snapshot. A single background worker
+refreshes it at startup and then waits `REFRESH_INTERVAL` (default `60s`) after
+each completed refresh. Concurrent Prometheus scrapes never start API calls.
+API calls retain their 30-second per-request timeout; slow refreshes do not queue.
+
+Use `/health` for process liveness and `/ready` to require a successful snapshot
+within the last five minutes. Scrapes remain HTTP 200 with the last known data
+during upstream failures; monitor `netbird_exporter_refresh_success`,
+`netbird_exporter_refresh_errors_total`, `netbird_exporter_snapshot_age_seconds`,
+and `netbird_exporter_last_success_timestamp_seconds` (zero before first success).
+Refresh duration and in-progress gauges are also exported. Before first success,
+only exporter status/process metrics are available. Partial API responses caused
+by collection errors are never published as a new snapshot.
+
+A 15-second scrape interval and 10-second scrape timeout can remain: these apply
+to serving cached metrics, independently of the slower background refresh.

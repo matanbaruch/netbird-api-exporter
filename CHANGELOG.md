@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+
+### Bugfix
+- Cache API metrics in a single background refresh and use lightweight health checks
+
 ### Features
 - Add dns_label to netbird_peer_info metric for easier joins with latency data
 Files modified in this change:

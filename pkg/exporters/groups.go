@@ -116,6 +116,7 @@ func (e *GroupsExporter) Collect(ch chan<- prometheus.Metric) {
 	groups, err := e.client.Groups.List(ctx)
 	if err != nil {
 		logrus.WithError(err).Error("Failed to fetch groups")
+		ch <- prometheus.NewInvalidMetric(collectionFailure, err)
 		e.scrapeErrorsTotal.WithLabelValues("fetch_groups").Inc()
 		return
 	}

@@ -127,6 +127,7 @@ func (e *DNSExporter) Collect(ch chan<- prometheus.Metric) {
 	nameserverGroups, err := e.client.DNS.ListNameserverGroups(ctx)
 	if err != nil {
 		logrus.WithError(err).Error("Failed to fetch nameserver groups")
+		ch <- prometheus.NewInvalidMetric(collectionFailure, err)
 	} else {
 		e.updateNameserverMetrics(nameserverGroups)
 	}
@@ -138,6 +139,7 @@ func (e *DNSExporter) Collect(ch chan<- prometheus.Metric) {
 	dnsSettings, err := e.client.DNS.GetSettings(ctx)
 	if err != nil {
 		logrus.WithError(err).Error("Failed to fetch DNS settings")
+		ch <- prometheus.NewInvalidMetric(collectionFailure, err)
 	} else {
 		e.updateDNSSettingsMetrics(dnsSettings)
 	}
