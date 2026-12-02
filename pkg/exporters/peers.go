@@ -23,6 +23,7 @@ type PeersExporter struct {
 	peersByOS                  *prometheus.GaugeVec
 	peersByCountry             *prometheus.GaugeVec
 	peersByGroup               *prometheus.GaugeVec
+	peersConnectedByGroup      *prometheus.GaugeVec
 	peersSSHEnabled            *prometheus.GaugeVec
 	peersLoginExpired          *prometheus.GaugeVec
 	peersApprovalRequired      *prometheus.GaugeVec
@@ -57,7 +58,7 @@ func NewPeersExporter(client *nbclient.Client) *PeersExporter {
 				Name: "netbird_peer_last_seen_timestamp",
 				Help: "Last seen timestamp of NetBird peers",
 			},
-			[]string{"peer_id", "peer_name", "hostname"},
+			[]string{"peer_id", "peer_name", "hostname", "user_id"},
 		),
 
 		peersByOS: prometheus.NewGaugeVec(
@@ -80,6 +81,14 @@ func NewPeersExporter(client *nbclient.Client) *PeersExporter {
 			prometheus.GaugeOpts{
 				Name: "netbird_peers_by_group",
 				Help: "Number of NetBird peers by group",
+			},
+			[]string{"group_id", "group_name"},
+		),
+
+		peersConnectedByGroup: prometheus.NewGaugeVec(
+			prometheus.GaugeOpts{
+				Name: "netbird_peers_connected_by_group",
+				Help: "Number of currently connected NetBird peers by group (0 when no peer in the group is connected)",
 			},
 			[]string{"group_id", "group_name"},
 		),
@@ -121,7 +130,7 @@ func NewPeersExporter(client *nbclient.Client) *PeersExporter {
 				Name: "netbird_peer_connection_status_by_name",
 				Help: "Connection status of each peer by name (1 for connected, 0 for disconnected)",
 			},
-			[]string{"peer_name", "peer_id", "connected"},
+			[]string{"peer_name", "peer_id", "user_id", "connected"},
 		),
 
 		peerInfo: prometheus.NewGaugeVec(
@@ -142,6 +151,7 @@ func (e *PeersExporter) Describe(ch chan<- *prometheus.Desc) {
 	e.peersByOS.Describe(ch)
 	e.peersByCountry.Describe(ch)
 	e.peersByGroup.Describe(ch)
+	e.peersConnectedByGroup.Describe(ch)
 	e.peersSSHEnabled.Describe(ch)
 	e.peersLoginExpired.Describe(ch)
 	e.peersApprovalRequired.Describe(ch)
@@ -159,6 +169,7 @@ func (e *PeersExporter) Collect(ch chan<- prometheus.Metric) {
 	e.peersByOS.Reset()
 	e.peersByCountry.Reset()
 	e.peersByGroup.Reset()
+	e.peersConnectedByGroup.Reset()
 	e.peersSSHEnabled.Reset()
 	e.peersLoginExpired.Reset()
 	e.peersApprovalRequired.Reset()
@@ -185,6 +196,7 @@ func (e *PeersExporter) Collect(ch chan<- prometheus.Metric) {
 	e.peersByOS.Collect(ch)
 	e.peersByCountry.Collect(ch)
 	e.peersByGroup.Collect(ch)
+	e.peersConnectedByGroup.Collect(ch)
 	e.peersSSHEnabled.Collect(ch)
 	e.peersLoginExpired.Collect(ch)
 	e.peersApprovalRequired.Collect(ch)
@@ -204,6 +216,7 @@ func (e *PeersExporter) updateMetrics(peers []api.Peer) {
 	osCounts := make(map[string]int)
 	countryCounts := make(map[string]int)
 	groupCounts := make(map[string]int)
+	groupConnectedCounts := make(map[string]int)
 	sshEnabledCount := 0
 	sshDisabledCount := 0
 	loginExpiredCount := 0
@@ -220,7 +233,7 @@ func (e *PeersExporter) updateMetrics(peers []api.Peer) {
 		}
 
 		// Last seen timestamp
-		e.peersLastSeen.WithLabelValues(peer.Id, peer.Name, peer.Hostname).Set(float64(peer.LastSeen.Unix()))
+		e.peersLastSeen.WithLabelValues(peer.Id, peer.Name, peer.Hostname, peer.UserId).Set(float64(peer.LastSeen.Unix()))
 
 		// OS distribution
 		osKey := peer.Os
@@ -240,6 +253,9 @@ func (e *PeersExporter) updateMetrics(peers []api.Peer) {
 		for _, group := range peer.Groups {
 			groupKey := fmt.Sprintf("%s_%s", group.Id, group.Name)
 			groupCounts[groupKey]++
+			if peer.Connected {
+				groupConnectedCounts[groupKey]++
+			}
 		}
 
 		// SSH status
@@ -270,7 +286,13 @@ func (e *PeersExporter) updateMetrics(peers []api.Peer) {
 			connectedStr = "true"
 			connectionValue = 1.0
 		}
-		e.peerConnectionStatusByName.WithLabelValues(peer.Name, peer.Id, connectedStr).Set(connectionValue)
+		// Handle user_id field - use user_id if available, otherwise "unknown"
+		userId := peer.UserId
+		if userId == "" {
+			userId = "unknown"
+		}
+
+		e.peerConnectionStatusByName.WithLabelValues(peer.Name, peer.Id, userId, connectedStr).Set(connectionValue)
 
 		// Peer info metric for joining with latency data
 		// This allows correlating country/city with latency metrics from subnet routers
@@ -324,6 +346,7 @@ func (e *PeersExporter) updateMetrics(peers []api.Peer) {
 			groupName = parts[1]
 		}
 		e.peersByGroup.WithLabelValues(groupID, groupName).Set(float64(count))
+		e.peersConnectedByGroup.WithLabelValues(groupID, groupName).Set(float64(groupConnectedCounts[groupInfo]))
 	}
 
 	// SSH status

@@ -14,13 +14,14 @@ import (
 	"github.com/matanbaruch/netbird-api-exporter/pkg/utils"
 )
 
-// Integration tests that require a real NetBird API token
-// These tests are skipped if NETBIRD_API_TOKEN is not set
+// Integration tests that require a NetBird API token.
+// Run scripts/setup-test-netbird.sh to start a local NetBird instance.
+// These tests are skipped if NETBIRD_API_TOKEN is not set.
 
 func TestIntegration_SkipIfNoToken(t *testing.T) {
 	token := os.Getenv("NETBIRD_API_TOKEN")
 	if token == "" {
-		t.Skip("Skipping integration tests: NETBIRD_API_TOKEN environment variable not set")
+		t.Skip("Skipping integration tests: NETBIRD_API_TOKEN not set. Run scripts/setup-test-netbird.sh to start a local NetBird instance")
 	}
 }
 
@@ -39,10 +40,10 @@ func getTestClient(t *testing.T) *nbclient.Client {
 
 func getURLAndCreds(t *testing.T) (string, string) {
 	t.Helper()
-	baseURL := utils.GetEnvWithDefault("NETBIRD_API_URL", "https://api.netbird.io")
+	baseURL := utils.GetEnvWithDefault("NETBIRD_API_URL", "http://localhost:8081")
 	token := os.Getenv("NETBIRD_API_TOKEN")
 	if token == "" {
-		t.Skipf("NETBIRD_API_TOKEN environment variable not set")
+		t.Skip("NETBIRD_API_TOKEN not set. Run scripts/setup-test-netbird.sh to start a local NetBird instance")
 	}
 	return baseURL, token
 }
@@ -50,10 +51,10 @@ func getURLAndCreds(t *testing.T) (string, string) {
 func TestIntegration_NetBirdExporter_RealAPI(t *testing.T) {
 	token := os.Getenv("NETBIRD_API_TOKEN")
 	if token == "" {
-		t.Skip("Skipping integration test: NETBIRD_API_TOKEN environment variable not set")
+		t.Skip("NETBIRD_API_TOKEN not set. Run scripts/setup-test-netbird.sh to start a local NetBird instance")
 	}
 
-	baseURL := utils.GetEnvWithDefault("NETBIRD_API_URL", "https://api.netbird.io")
+	baseURL := utils.GetEnvWithDefault("NETBIRD_API_URL", "http://localhost:8081")
 	exporter := exporters.NewNetBirdExporter(baseURL, token)
 
 	// Set up Prometheus registry for testing
@@ -129,6 +130,9 @@ func TestIntegration_NetBirdExporter_RealAPI(t *testing.T) {
 		"netbird_users_",
 		"netbird_dns_",
 		"netbird_networks_",
+		"netbird_setup_keys_",
+		"netbird_policies_",
+		"netbird_routes_",
 		"netbird_exporter_scrape_",
 	}
 
@@ -295,6 +299,84 @@ func TestIntegration_NetworksExporter_RealData(t *testing.T) {
 	}
 
 	t.Logf("Collected %d network metrics", len(metrics))
+}
+
+func TestIntegration_SetupKeysExporter_RealData(t *testing.T) {
+	client := getTestClient(t)
+
+	setupKeysExporter := exporters.NewSetupKeysExporter(client)
+	if setupKeysExporter == nil {
+		t.Fatal("Failed to create setup keys exporter")
+	}
+
+	metricsCh := make(chan prometheus.Metric, 100)
+	go func() {
+		defer close(metricsCh)
+		setupKeysExporter.Collect(metricsCh)
+	}()
+
+	var metrics []prometheus.Metric
+	for metric := range metricsCh {
+		metrics = append(metrics, metric)
+	}
+
+	if len(metrics) == 0 {
+		t.Error("Expected at least some setup key metrics")
+	}
+
+	t.Logf("Collected %d setup key metrics", len(metrics))
+}
+
+func TestIntegration_PoliciesExporter_RealData(t *testing.T) {
+	client := getTestClient(t)
+
+	policiesExporter := exporters.NewPoliciesExporter(client)
+	if policiesExporter == nil {
+		t.Fatal("Failed to create policies exporter")
+	}
+
+	metricsCh := make(chan prometheus.Metric, 100)
+	go func() {
+		defer close(metricsCh)
+		policiesExporter.Collect(metricsCh)
+	}()
+
+	var metrics []prometheus.Metric
+	for metric := range metricsCh {
+		metrics = append(metrics, metric)
+	}
+
+	if len(metrics) == 0 {
+		t.Error("Expected at least some policy metrics")
+	}
+
+	t.Logf("Collected %d policy metrics", len(metrics))
+}
+
+func TestIntegration_RoutesExporter_RealData(t *testing.T) {
+	client := getTestClient(t)
+
+	routesExporter := exporters.NewRoutesExporter(client)
+	if routesExporter == nil {
+		t.Fatal("Failed to create routes exporter")
+	}
+
+	metricsCh := make(chan prometheus.Metric, 100)
+	go func() {
+		defer close(metricsCh)
+		routesExporter.Collect(metricsCh)
+	}()
+
+	var metrics []prometheus.Metric
+	for metric := range metricsCh {
+		metrics = append(metrics, metric)
+	}
+
+	if len(metrics) == 0 {
+		t.Error("Expected at least some route metrics")
+	}
+
+	t.Logf("Collected %d route metrics", len(metrics))
 }
 
 func TestIntegration_APIRateLimiting(t *testing.T) {
