@@ -105,6 +105,7 @@ func (e *RoutesExporter) Collect(ch chan<- prometheus.Metric) {
 
 	routes, err := e.client.Routes.List(ctx)
 	if err != nil {
+		ch <- prometheus.NewInvalidMetric(collectionFailure, err)
 		logrus.WithError(err).Error("Failed to fetch routes")
 		e.scrapeErrorsTotal.WithLabelValues("fetch_routes").Inc()
 		return

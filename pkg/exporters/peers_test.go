@@ -350,7 +350,7 @@ func TestPeersExporter_UpdateMetrics(t *testing.T) {
 
 	// Check metric values using a registry
 	registry := prometheus.NewRegistry()
-	registry.MustRegister(exporter.peersTotal, exporter.peersConnected, exporter.peersLastSeen, exporter.peersByOS, exporter.peersByCountry, exporter.peersByGroup, exporter.peersConnectedByGroup, exporter.peersSSHEnabled, exporter.peersLoginExpired, exporter.peersApprovalRequired, exporter.accessiblePeersCount, exporter.peerConnectionStatusByName)
+	registry.MustRegister(exporter.peersTotal, exporter.peersConnected, exporter.peersLastSeen, exporter.peersByOS, exporter.peersByCountry, exporter.peersByGroup, exporter.peersConnectedByGroup, exporter.peersSSHEnabled, exporter.peersLoginExpired, exporter.peersApprovalRequired, exporter.accessiblePeersCount, exporter.peerConnectionStatusByName, exporter.peerInfo)
 
 	families, err := registry.Gather()
 	if err != nil {

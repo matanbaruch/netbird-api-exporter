@@ -354,7 +354,16 @@ func TestNetBirdExporter_Collect_HandlesPanics(t *testing.T) {
 
 func TestNetBirdExporter_MetricsRegistration(t *testing.T) {
 	registry := prometheus.NewRegistry()
-	exporter := NewNetBirdExporter("https://api.netbird.io", "test-token")
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if r.URL.Path == "/api/dns/settings" {
+			_, _ = w.Write([]byte(`{"disabled_management_groups":[]}`))
+		} else {
+			_, _ = w.Write([]byte(`[]`))
+		}
+	}))
+	defer server.Close()
+	exporter := NewNetBirdExporter(server.URL, "test-token")
 
 	err := registry.Register(exporter)
 	if err != nil {

@@ -113,8 +113,17 @@ func main() {
 	// Create exporter
 	exporter := exporters.NewNetBirdExporter(netbirdURL, netbirdToken)
 
-	// Register exporter
-	prometheus.MustRegister(exporter)
+	// Only the background worker gathers the API collector.
+	registry := prometheus.NewRegistry()
+	registry.MustRegister(exporter)
+	cached := exporters.NewCachedGatherer(registry)
+	refreshInterval, err := time.ParseDuration(utils.GetEnvWithDefault("REFRESH_INTERVAL", "60s"))
+	if err != nil || refreshInterval < time.Second {
+		logrus.Fatal("REFRESH_INTERVAL must be a duration of at least 1s")
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go cached.Run(ctx, refreshInterval)
 
 	// Create HTTP server
 	mux := http.NewServeMux()
@@ -126,7 +135,14 @@ func main() {
 	}
 
 	// Metrics endpoint
-	mux.Handle(metricsPath, promhttp.Handler())
+	mux.Handle(metricsPath, promhttp.HandlerFor(prometheus.Gatherers{prometheus.DefaultGatherer, cached}, promhttp.HandlerOpts{Timeout: 10 * time.Second}))
+	mux.HandleFunc("/ready", func(w http.ResponseWriter, r *http.Request) {
+		if !cached.Ready(5 * time.Minute) {
+			http.Error(w, "no recent complete API snapshot", http.StatusServiceUnavailable)
+			return
+		}
+		w.WriteHeader(http.StatusOK)
+	})
 
 	// Health check endpoint
 	mux.HandleFunc("/health", func(w http.ResponseWriter, r *http.Request) {
@@ -177,9 +193,6 @@ func main() {
 	}
 
 	// Graceful shutdown
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-
 	go func() {
 		sigChan := make(chan os.Signal, 1)
 		signal.Notify(sigChan, syscall.SIGINT, syscall.SIGTERM)

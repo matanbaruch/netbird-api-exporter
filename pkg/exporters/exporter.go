@@ -1,6 +1,7 @@
 package exporters
 
 import (
+	"fmt"
 	"time"
 
 	"github.com/prometheus/client_golang/prometheus"
@@ -91,6 +92,7 @@ func (e *NetBirdExporter) Collect(ch chan<- prometheus.Metric) {
 			if r := recover(); r != nil {
 				logrus.WithField("panic", r).Error("Panic during peers collection")
 				e.scrapeErrors.Inc()
+				ch <- prometheus.NewInvalidMetric(collectionFailure, fmt.Errorf("collector panic: %v", r))
 			}
 		}()
 		logrus.Debug("Starting peers collection")
@@ -103,6 +105,7 @@ func (e *NetBirdExporter) Collect(ch chan<- prometheus.Metric) {
 			if r := recover(); r != nil {
 				logrus.WithField("panic", r).Error("Panic during groups collection")
 				e.scrapeErrors.Inc()
+				ch <- prometheus.NewInvalidMetric(collectionFailure, fmt.Errorf("collector panic: %v", r))
 			}
 		}()
 		logrus.Debug("Starting groups collection")
@@ -115,6 +118,7 @@ func (e *NetBirdExporter) Collect(ch chan<- prometheus.Metric) {
 			if r := recover(); r != nil {
 				logrus.WithField("panic", r).Error("Panic during users collection")
 				e.scrapeErrors.Inc()
+				ch <- prometheus.NewInvalidMetric(collectionFailure, fmt.Errorf("collector panic: %v", r))
 			}
 		}()
 		logrus.Debug("Starting users collection")
@@ -127,6 +131,7 @@ func (e *NetBirdExporter) Collect(ch chan<- prometheus.Metric) {
 			if r := recover(); r != nil {
 				logrus.WithField("panic", r).Error("Panic during dns collection")
 				e.scrapeErrors.Inc()
+				ch <- prometheus.NewInvalidMetric(collectionFailure, fmt.Errorf("collector panic: %v", r))
 			}
 		}()
 		logrus.Debug("Starting DNS collection")
@@ -139,6 +144,7 @@ func (e *NetBirdExporter) Collect(ch chan<- prometheus.Metric) {
 			if r := recover(); r != nil {
 				logrus.WithField("panic", r).Error("Panic during networks collection")
 				e.scrapeErrors.Inc()
+				ch <- prometheus.NewInvalidMetric(collectionFailure, fmt.Errorf("collector panic: %v", r))
 			}
 		}()
 		logrus.Debug("Starting networks collection")
@@ -149,6 +155,7 @@ func (e *NetBirdExporter) Collect(ch chan<- prometheus.Metric) {
 	func() {
 		defer func() {
 			if r := recover(); r != nil {
+				ch <- prometheus.NewInvalidMetric(collectionFailure, fmt.Errorf("setup keys collection panic: %v", r))
 				logrus.WithField("panic", r).Error("Panic during setup keys collection")
 				e.scrapeErrors.Inc()
 			}
@@ -161,6 +168,7 @@ func (e *NetBirdExporter) Collect(ch chan<- prometheus.Metric) {
 	func() {
 		defer func() {
 			if r := recover(); r != nil {
+				ch <- prometheus.NewInvalidMetric(collectionFailure, fmt.Errorf("policies collection panic: %v", r))
 				logrus.WithField("panic", r).Error("Panic during policies collection")
 				e.scrapeErrors.Inc()
 			}
@@ -173,6 +181,7 @@ func (e *NetBirdExporter) Collect(ch chan<- prometheus.Metric) {
 	func() {
 		defer func() {
 			if r := recover(); r != nil {
+				ch <- prometheus.NewInvalidMetric(collectionFailure, fmt.Errorf("routes collection panic: %v", r))
 				logrus.WithField("panic", r).Error("Panic during routes collection")
 				e.scrapeErrors.Inc()
 			}
