@@ -171,6 +171,7 @@ func (e *UsersExporter) Collect(ch chan<- prometheus.Metric) {
 	users, err := e.client.Users.List(ctx)
 	if err != nil {
 		logrus.WithError(err).Error("Failed to fetch users")
+		ch <- prometheus.NewInvalidMetric(collectionFailure, err)
 		e.scrapeErrorsTotal.WithLabelValues("fetch_users").Inc()
 		return
 	}

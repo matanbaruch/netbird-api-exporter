@@ -171,6 +171,7 @@ func (e *SetupKeysExporter) Collect(ch chan<- prometheus.Metric) {
 
 	setupKeys, err := e.client.SetupKeys.List(ctx)
 	if err != nil {
+		ch <- prometheus.NewInvalidMetric(collectionFailure, err)
 		logrus.WithError(err).Error("Failed to fetch setup keys")
 		e.scrapeErrorsTotal.WithLabelValues("fetch_setup_keys").Inc()
 		return

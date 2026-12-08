@@ -127,6 +127,7 @@ func (e *PoliciesExporter) Collect(ch chan<- prometheus.Metric) {
 
 	policies, err := e.client.Policies.List(ctx)
 	if err != nil {
+		ch <- prometheus.NewInvalidMetric(collectionFailure, err)
 		logrus.WithError(err).Error("Failed to fetch policies")
 		e.scrapeErrorsTotal.WithLabelValues("fetch_policies").Inc()
 		return
